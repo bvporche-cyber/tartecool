@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Tarte Cool</title>
+<meta name="theme-color" content="#F2ECE0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Tarte Cool">
+<link rel="manifest" href='data:application/manifest+json,{"name":"Tarte Cool","short_name":"TarteCool","display":"standalone","background_color":"%23F2ECE0","theme_color":"%23F2ECE0","start_url":"."}'>
+<style>
+  :root{
+    --creme:#F2ECE0; --brun:#7B4A2D; --brun-fonce:#6B4226;
+    --beige:#E5DCC9; --vert:#4C8C4A; --orange:#E09A3C;
+    --texte:#6b6b66;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    font-family:-apple-system,"SF Pro Rounded",system-ui,"Segoe UI",Roboto,sans-serif;
+    background:var(--creme); color:var(--texte);
+    display:flex; flex-direction:column; align-items:center;
+    padding:max(10px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+    overscroll-behavior:none; touch-action:manipulation;
+    min-height:100%;
+  }
+  h1{color:var(--brun); font-size:clamp(30px,9vw,44px); font-weight:800; letter-spacing:.5px}
+  .modes{
+    background:var(--beige); border-radius:999px; padding:5px;
+    display:flex; gap:4px; margin:10px 0 12px;
+  }
+  .modes button{
+    border:none; background:transparent; color:var(--brun);
+    font-size:clamp(16px,4.5vw,22px); font-weight:800;
+    padding:8px 26px; border-radius:999px; cursor:pointer;
+  }
+  .modes button.actif{background:var(--brun-fonce); color:#fff}
+  .consigne{
+    font-weight:700; color:#8a8a84; text-align:left; width:100%; max-width:440px;
+    font-size:clamp(15px,4.4vw,21px); line-height:1.5; margin-bottom:6px;
+  }
+  #scene{width:min(94vw,440px); aspect-ratio:1; position:relative}
+  svg{width:100%; height:100%; display:block; touch-action:none; user-select:none}
+  .cell{transform-box:view-box; transform-origin:50% 50%; will-change:transform}
+  .cell path{stroke:#fff; stroke-width:2}
+  .cell text{font-size:56px; pointer-events:none}
+  .halo{fill:#fff; opacity:.32; pointer-events:none}
+  .contour{fill:none; pointer-events:none; stroke-linejoin:round}
+  .contour.done{stroke:#3f8f3f; stroke-width:5}
+  .contour.cible{stroke:var(--orange); stroke-width:7}
+  .stats{
+    font-size:clamp(20px,6vw,30px); font-weight:800; color:var(--texte);
+    margin:10px 0 14px; display:flex; gap:34px;
+  }
+  .actions{display:grid; grid-template-columns:1fr 1fr; gap:12px; width:100%; max-width:440px}
+  .actions button{
+    border:none; border-radius:999px; padding:16px 10px;
+    font-size:clamp(17px,5vw,24px); font-weight:800; cursor:pointer;
+    transition:transform .08s, opacity .2s;
+  }
+  .actions button:active{transform:scale(.96)}
+  .actions button:disabled{opacity:.45; cursor:default}
+  #btnPas{background:var(--beige); color:var(--brun)}
+  #btnResoudre{background:var(--vert); color:#fff}
+  #btnMasquer{background:var(--orange); color:#fff}
+  #btnMelanger{background:var(--brun-fonce); color:#fff}
+  #victoire{
+    position:fixed; inset:0; background:rgba(60,40,20,.45);
+    display:none; align-items:center; justify-content:center; z-index:10;
+  }
+  #victoire.visible{display:flex}
+  #victoire .carte{
+    background:var(--creme); border-radius:28px; padding:34px 30px;
+    text-align:center; box-shadow:0 12px 40px rgba(0,0,0,.25);
+    max-width:320px; animation:pop .35s ease;
+  }
+  #victoire h2{color:var(--brun); font-size:30px; margin-bottom:8px}
+  #victoire p{font-size:19px; font-weight:700; margin-bottom:20px}
+  #victoire button{
+    border:none; background:var(--vert); color:#fff; font-size:21px; font-weight:800;
+    padding:13px 34px; border-radius:999px; cursor:pointer;
+  }
+  @keyframes pop{from{transform:scale(.7); opacity:0} to{transform:scale(1); opacity:1}}
+  @media (prefers-reduced-motion:reduce){ .cell{transition:none !important} }
+</style>
+</head>
+<body>
+  <h1>Tarte Cool</h1>
+
+  <div class="modes">
+    <button id="modeFacile">Facile</button>
+    <button id="modeNormal" class="actif">Normal</button>
+  </div>
+
+  <p class="consigne">Vise la part entourée d'orange et rends ses morceaux identiques.
+  Fais glisser un anneau pour le tourner, tape une part pour la retourner.</p>
+
+  <div id="scene">
+    <svg id="tarte" viewBox="0 0 1000 1000" aria-label="Tarte du jeu"></svg>
+  </div>
+
+  <div class="stats">
+    <span>Coups : <span id="coups">0</span></span>
+    <span><span id="faites">0</span>/6</span>
+  </div>
+
+  <div class="actions">
+    <button id="btnPas">Un pas</button>
+    <button id="btnResoudre">Résoudre</button>
+    <button id="btnMasquer">Masquer</button>
+    <button id="btnMelanger">Mélanger</button>
+  </div>
+
+  <div id="victoire">
+    <div class="carte">
+      <h2>Bravo ! 🥧</h2>
+      <p>Tarte résolue en <span id="scoreFinal">0</span> coups</p>
+      <button id="btnRejouer">Rejouer</button>
+    </div>
+  </div>
+
+<script>
+"use strict";
+/* ---------- Données ---------- */
+const FRUITS = [
+  {emoji:"🍏", couleur:"#7ab648"},
+  {emoji:"🍋", couleur:"#e3cf45"},
+  {emoji:"🍑", couleur:"#e39a3f"},
+  {emoji:"🍇", couleur:"#9161bd"},
+  {emoji:"🫐", couleur:"#5b7fc7"},
+  {emoji:"🍓", couleur:"#d94040"},
+];
+const NB_PARTS = 6, NB_ANNEAUX = 3;
+const CX = 500, CY = 500;
+const RAYONS = [122, 248, 374, 498];      // frontières des anneaux
+
+let grille = [];        // grille[part][anneau] = index fruit
+let historique = [];    // {type:'anneau', a, pas} | {type:'flip', p}
+let coups = 0;
+let cible = -1;
+let mode = "normal";
+let occupe = false;     // animation en cours
+let halosVisibles = true;
+
+/* ---------- Géométrie ---------- */
+const rad = d => d * Math.PI / 180;
+const polaire = (r, a) => [CX + r * Math.cos(rad(a)), CY + r * Math.sin(rad(a))];
+
+function cheminSecteur(a0, a1, r0, r1){
+  const [x1,y1] = polaire(r1,a0), [x2,y2] = polaire(r1,a1);
+  const [x3,y3] = polaire(r0,a1), [x4,y4] = polaire(r0,a0);
+  return `M${x1} ${y1} A${r1} ${r1} 0 0 1 ${x2} ${y2} L${x3} ${y3} A${r0} ${r0} 0 0 0 ${x4} ${y4} Z`;
+}
+
+/* ---------- Construction du SVG ---------- */
+const svg = document.getElementById("tarte");
+const NS = "http://www.w3.org/2000/svg";
+const cellules = [];     // cellules[p][a] = {g, path, halo, txt}
+const contours = [];
+
+function construire(){
+  for (let p = 0; p < NB_PARTS; p++){
+    cellules[p] = [];
+    const a0 = -90 + p*60, a1 = a0 + 60, am = a0 + 30;
+    for (let a = 0; a < NB_ANNEAUX; a++){
+      const g = document.createElementNS(NS,"g");
+      g.setAttribute("class","cell");
+      g.dataset.p = p; g.dataset.a = a;
+      const path = document.createElementNS(NS,"path");
+      path.setAttribute("d", cheminSecteur(a0,a1,RAYONS[a],RAYONS[a+1]));
+      const rm = (RAYONS[a]+RAYONS[a+1])/2;
+      const [ex,ey] = polaire(rm, am);
+      const halo = document.createElementNS(NS,"circle");
+      halo.setAttribute("class","halo");
+      halo.setAttribute("cx",ex); halo.setAttribute("cy",ey-14); halo.setAttribute("r",42);
+      const txt = document.createElementNS(NS,"text");
+      txt.setAttribute("x",ex); txt.setAttribute("y",ey);
+      txt.setAttribute("text-anchor","middle");
+      txt.setAttribute("dominant-baseline","central");
+      g.append(path, halo, txt);
+      svg.appendChild(g);
+      cellules[p][a] = {g, path, halo, txt};
+    }
+  }
+  // disque central
+  const centre = document.createElementNS(NS,"circle");
+  centre.setAttribute("cx",CX); centre.setAttribute("cy",CY); centre.setAttribute("r",RAYONS[0]);
+  centre.setAttribute("fill","#dcc39a"); centre.setAttribute("stroke","#c9ad82");
+  centre.setAttribute("stroke-width","3"); centre.setAttribute("pointer-events","none");
+  svg.appendChild(centre);
+  // contours de parts (validée / cible)
+  for (let p = 0; p < NB_PARTS; p++){
+    const a0 = -90 + p*60;
+    const c = document.createElementNS(NS,"path");
+    c.setAttribute("class","contour");
+    c.setAttribute("d", cheminSecteur(a0, a0+60, RAYONS[0], RAYONS[3]));
+    svg.appendChild(c);
+    contours.push(c);
+  }
+}
+
+/* ---------- Rendu ---------- */
+function rendre(){
+  for (let p = 0; p < NB_PARTS; p++)
+    for (let a = 0; a < NB_ANNEAUX; a++){
+      const f = FRUITS[grille[p][a]];
+      cellules[p][a].path.setAttribute("fill", f.couleur);
+      cellules[p][a].txt.textContent = f.emoji;
+      cellules[p][a].halo.style.display = halosVisibles ? "" : "none";
+    }
+  const n = majContours();
+  document.getElementById("coups").textContent = coups;
+  document.getElementById("faites").textContent = n;
+}
+
+function partUniforme(p){
+  return grille[p][0] === grille[p][1] && grille[p][1] === grille[p][2];
+}
+
+function majContours(){
+  let n = 0;
+  const incompletes = [];
+  for (let p = 0; p < NB_PARTS; p++){
+    const ok = partUniforme(p);
+    if (ok) n++; else incompletes.push(p);
+    contours[p].setAttribute("class","contour" + (ok ? " done" : ""));
+  }
+  if (n === NB_PARTS){ cible = -1; }
+  else {
+    if (cible < 0 || partUniforme(cible))
+      cible = incompletes[Math.floor(Math.random()*incompletes.length)];
+    contours[cible].setAttribute("class","contour cible");
+  }
+  return n;
+}
+
+/* ---------- Coups ---------- */
+function tournerGrille(a, pas){
+  const anciens = grille.map(l => l[a]);
+  for (let p = 0; p < NB_PARTS; p++)
+    grille[p][a] = anciens[(p - pas + 600) % 6];
+}
+
+function flipGrille(p){
+  const t = grille[p][0]; grille[p][0] = grille[p][2]; grille[p][2] = t;
+}
+
+function verifierVictoire(){
+  if (grille.every((_,p) => partUniforme(p))){
+    document.getElementById("scoreFinal").textContent = coups;
+    document.getElementById("victoire").classList.add("visible");
+  }
+}
+
+/* Rotation animée d'un anneau de `pas` crans (pas peut être négatif) */
+function animerRotation(a, pas, compter, apres){
+  occupe = true;
+  const grp = cellules.map(l => l[a].g);
+  const duree = Math.min(140 + Math.abs(pas)*80, 420);
+  grp.forEach(g => {
+    g.style.transition = `transform ${duree}ms ease`;
+    g.style.transform = `rotate(${pas*60}deg)`;
+  });
+  setTimeout(() => {
+    grp.forEach(g => { g.style.transition = "none"; g.style.transform = ""; });
+    tournerGrille(a, pas);
+    if (compter){ coups++; historique.push({type:"anneau", a, pas}); }
+    rendre();
+    occupe = false;
+    verifierVictoire();
+    if (apres) apres();
+  }, duree + 30);
+}
+
+/* Flip animé d'une part (échange intérieur ↔ extérieur) */
+function animerFlip(p, compter, apres){
+  occupe = true;
+  const am = -90 + p*60 + 30;
+  const ux = Math.cos(rad(am)).toFixed(4), uy = Math.sin(rad(am)).toFixed(4);
+  const grp = cellules[p].map(c => c.g);
+  const demi = 180;
+  grp.forEach(g => {
+    g.style.transition = `transform ${demi}ms ease-in`;
+    g.style.transform = `rotate3d(${ux},${uy},0,88deg)`;
+  });
+  setTimeout(() => {
+    flipGrille(p);
+    if (compter){ coups++; historique.push({type:"flip", p}); }
+    rendre();
+    grp.forEach(g => {
+      g.style.transition = "none";
+      g.style.transform = `rotate3d(${ux},${uy},0,-88deg)`;
+      void g.getBoundingClientRect();
+      g.style.transition = `transform ${demi}ms ease-out`;
+      g.style.transform = "rotate3d(0,0,0,0deg)";
+    });
+    setTimeout(() => {
+      grp.forEach(g => { g.style.transition = "none"; g.style.transform = ""; });
+      occupe = false;
+      verifierVictoire();
+      if (apres) apres();
+    }, demi + 30);
+  }, demi + 20);
+}
+
+/* ---------- Mélange ---------- */
+function melanger(){
+  document.getElementById("victoire").classList.remove("visible");
+  grille = Array.from({length:NB_PARTS}, (_,p) => [p,p,p]);
+  historique = []; coups = 0; cible = -1;
+  const nb = mode === "facile" ? 5 : 11;
+  const avecFlips = mode !== "facile";
+  for (let i = 0; i < nb; i++){
+    if (avecFlips && Math.random() < 0.35){
+      const p = Math.floor(Math.random()*6);
+      flipGrille(p); historique.push({type:"flip", p});
+    } else {
+      const a = Math.floor(Math.random()*3);
+      let pas = Math.floor(Math.random()*5) - 2; if (!pas) pas = 3;
+      tournerGrille(a, pas); historique.push({type:"anneau", a, pas});
+    }
+  }
+  if (grille.every((_,p) => partUniforme(p))) return melanger();
+  rendre();
+}
+
+/* ---------- Un pas / Résoudre (défait l'historique) ---------- */
+function unPas(apres){
+  if (occupe || !historique.length) { if (apres) apres(); return; }
+  const m = historique.pop();
+  if (m.type === "anneau"){
+    coups++;
+    animerRotation(m.a, -m.pas, false, apres);
+  } else {
+    coups++;
+    animerFlip(m.p, false, apres);
+  }
+}
+
+function resoudre(){
+  if (occupe) return;
+  const suite = () => { if (historique.length) unPas(suite); };
+  unPas(suite);
+}
+
+/* ---------- Interactions tactiles ---------- */
+let toucher = null;
+function pointVue(e){
+  const pt = svg.createSVGPoint();
+  pt.x = e.clientX; pt.y = e.clientY;
+  return pt.matrixTransform(svg.getScreenCTM().inverse());
+}
+svg.addEventListener("pointerdown", e => {
+  if (occupe) return;
+  const p = pointVue(e);
+  const dx = p.x - CX, dy = p.y - CY;
+  const d = Math.hypot(dx, dy);
+  if (d < RAYONS[0] || d > RAYONS[3]) return;
+  const anneau = d < RAYONS[1] ? 0 : d < RAYONS[2] ? 1 : 2;
+  const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+  const part = Math.floor(((angle + 90 + 360) % 360) / 60);
+  toucher = {anneau, part, angle, delta:0, glisse:false, t:Date.now()};
+  svg.setPointerCapture(e.pointerId);
+});
+svg.addEventListener("pointermove", e => {
+  if (!toucher) return;
+  const p = pointVue(e);
+  const angle = Math.atan2(p.y - CY, p.x - CX) * 180 / Math.PI;
+  let diff = angle - toucher.angle;
+  if (diff > 180) diff -= 360; if (diff < -180) diff += 360;
+  toucher.delta += diff;
+  toucher.angle = angle;
+  if (Math.abs(toucher.delta) > 5) toucher.glisse = true;
+  if (toucher.glisse)
+    cellules.forEach(l => l[toucher.anneau].g.style.transform = `rotate(${toucher.delta}deg)`);
+});
+svg.addEventListener("pointerup", () => {
+  if (!toucher) return;
+  const t = toucher; toucher = null;
+  if (t.glisse){
+    const pas = Math.round(t.delta / 60);
+    const grp = cellules.map(l => l[t.anneau].g);
+    if (pas === 0){
+      grp.forEach(g => {
+        g.style.transition = "transform 120ms ease";
+        g.style.transform = "rotate(0deg)";
+      });
+      setTimeout(() => grp.forEach(g => { g.style.transition="none"; g.style.transform=""; }), 150);
+    } else {
+      occupe = true;
+      const duree = 150;
+      grp.forEach(g => {
+        g.style.transition = `transform ${duree}ms ease`;
+        g.style.transform = `rotate(${pas*60}deg)`;
+      });
+      setTimeout(() => {
+        grp.forEach(g => { g.style.transition="none"; g.style.transform=""; });
+        tournerGrille(t.anneau, pas);
+        coups++; historique.push({type:"anneau", a:t.anneau, pas});
+        rendre(); occupe = false; verifierVictoire();
+      }, duree + 30);
+    }
+  } else if (Date.now() - t.t < 400){
+    animerFlip(t.part, true);
+  }
+});
+svg.addEventListener("pointercancel", () => {
+  if (!toucher) return;
+  cellules.forEach(l => l[toucher.anneau].g.style.transform = "");
+  toucher = null;
+});
+
+/* ---------- Boutons ---------- */
+document.getElementById("btnPas").addEventListener("click", () => unPas());
+document.getElementById("btnResoudre").addEventListener("click", resoudre);
+document.getElementById("btnMelanger").addEventListener("click", () => { if (!occupe) melanger(); });
+document.getElementById("btnMasquer").addEventListener("click", e => {
+  halosVisibles = !halosVisibles;
+  e.target.textContent = halosVisibles ? "Masquer" : "Afficher";
+  rendre();
+});
+document.getElementById("btnRejouer").addEventListener("click", melanger);
+document.getElementById("modeFacile").addEventListener("click", () => changerMode("facile"));
+document.getElementById("modeNormal").addEventListener("click", () => changerMode("normal"));
+function changerMode(m){
+  if (occupe || mode === m) return;
+  mode = m;
+  document.getElementById("modeFacile").classList.toggle("actif", m === "facile");
+  document.getElementById("modeNormal").classList.toggle("actif", m === "normal");
+  melanger();
+}
+
+/* ---------- Démarrage ---------- */
+construire();
+melanger();
+</script>
+</body>
+</html>
