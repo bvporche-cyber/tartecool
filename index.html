@@ -32,10 +32,27 @@
   }
   .modes button{
     border:none; background:transparent; color:var(--brun);
-    font-size:clamp(16px,4.5vw,22px); font-weight:800;
-    padding:8px 26px; border-radius:999px; cursor:pointer;
+    font-size:clamp(15px,4vw,20px); font-weight:800;
+    padding:8px 16px; border-radius:999px; cursor:pointer;
   }
   .modes button.actif{background:var(--brun-fonce); color:#fff}
+  .sousmodes{
+    display:none; background:var(--beige); border-radius:999px; padding:4px;
+    gap:4px; margin:0 0 12px;
+  }
+  .sousmodes.visible{display:flex}
+  .sousmodes button{
+    border:none; background:transparent; color:var(--brun);
+    font-size:clamp(14px,3.6vw,18px); font-weight:800;
+    padding:6px 20px; border-radius:999px; cursor:pointer;
+  }
+  .sousmodes button.actif{background:var(--brun-fonce); color:#fff}
+  /* En MaxPert : tarte plein écran, consigne masquée, marges réduites */
+  body.maxpert .consigne{display:none}
+  body.maxpert #scene{width:min(99vw,560px)}
+  body.maxpert h1{display:none}
+  body.maxpert .modes{margin:6px 0 6px}
+  body.maxpert .stats{margin:6px 0 8px}
   .consigne{
     font-weight:700; color:#8a8a84; text-align:left; width:100%; max-width:440px;
     font-size:clamp(15px,4.4vw,21px); line-height:1.5; margin-bottom:6px;
@@ -91,6 +108,12 @@
   <div class="modes">
     <button id="modeNormal" class="actif">Normal</button>
     <button id="modeExpert">Expert</button>
+    <button id="modeMaxpert">MaxPert</button>
+  </div>
+  <div class="sousmodes" id="sousmodes">
+    <button data-n="5">5</button>
+    <button data-n="6">6</button>
+    <button data-n="7">7</button>
   </div>
 
   <p class="consigne">Vise la part entourée d'orange et rends ses morceaux identiques.
@@ -150,7 +173,6 @@ let grille = [];        // grille[part][anneau] = index fruit
 let historique = [];    // {type:'anneau', a, pas} | {type:'flip', p}
 let coups = 0;
 let cible = -1;
-let mode = "normal";
 let occupe = false;     // animation en cours
 let halosVisibles = true;
 
@@ -329,7 +351,7 @@ function melanger(){
   document.getElementById("victoire").classList.remove("visible");
   grille = Array.from({length:NB_PARTS}, (_,p) => Array(NB_ANNEAUX).fill(p));
   historique = []; coups = 0; cible = -1;
-  const nb = mode === "expert" ? 16 : 11;
+  const nb = NB_ANNEAUX <= 3 ? 11 : (NB_ANNEAUX === 4 ? 16 : NB_ANNEAUX * 5);
   for (let i = 0; i < nb; i++){
     if (Math.random() < 0.35){
       const p = Math.floor(Math.random()*6);
@@ -443,22 +465,40 @@ document.getElementById("btnMasquer").addEventListener("click", e => {
   rendre();
 });
 document.getElementById("btnRejouer").addEventListener("click", melanger);
-document.getElementById("modeNormal").addEventListener("click", () => changerMode("normal"));
-document.getElementById("modeExpert").addEventListener("click", () => changerMode("expert"));
-function changerMode(m){
-  if (occupe || mode === m) return;
-  mode = m;
-  NB_ANNEAUX = m === "expert" ? 4 : 3;
+let maxpert = 5;   // dernier choix MaxPert (5/6/7)
+
+function majBoutonsMode(){
+  document.getElementById("modeNormal").classList.toggle("actif", NB_ANNEAUX === 3);
+  document.getElementById("modeExpert").classList.toggle("actif", NB_ANNEAUX === 4);
+  document.getElementById("modeMaxpert").classList.toggle("actif", NB_ANNEAUX >= 5);
+  const sm = document.getElementById("sousmodes");
+  sm.classList.toggle("visible", NB_ANNEAUX >= 5);
+  document.body.classList.toggle("maxpert", NB_ANNEAUX >= 5);
+  sm.querySelectorAll("button").forEach(b =>
+    b.classList.toggle("actif", +b.dataset.n === NB_ANNEAUX));
+}
+
+function changerAnneaux(n){
+  if (occupe) return;
+  if (NB_ANNEAUX === n){ majBoutonsMode(); return; }
+  NB_ANNEAUX = n;
+  if (n >= 5) maxpert = n;
   calcRayons();
   construire();
-  document.getElementById("modeNormal").classList.toggle("actif", m === "normal");
-  document.getElementById("modeExpert").classList.toggle("actif", m === "expert");
+  majBoutonsMode();
   melanger();
 }
+
+document.getElementById("modeNormal").addEventListener("click", () => changerAnneaux(3));
+document.getElementById("modeExpert").addEventListener("click", () => changerAnneaux(4));
+document.getElementById("modeMaxpert").addEventListener("click", () => changerAnneaux(maxpert));
+document.querySelectorAll("#sousmodes button").forEach(b =>
+  b.addEventListener("click", () => changerAnneaux(+b.dataset.n)));
 
 /* ---------- Démarrage ---------- */
 calcRayons();
 construire();
+majBoutonsMode();
 melanger();
 </script>
 </body>
